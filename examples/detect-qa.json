@@ -1,0 +1,5 @@
+{
+  "task_type": "QA",
+  "prompt": "Answer the question using only the reference notes below.\nWhere is the Eiffel Tower and when was it completed?\npassage 1: The Eiffel Tower is a wrought-iron lattice tower in Paris, France. It was completed in 1889 for the Exposition Universelle. The structure is 330 metres tall.\npassage 2: Gustave Eiffel led the company that designed and built the tower. Visitors can climb stairs or take elevators to observation decks.\npassage 3: The tower remains a major landmark in Paris and is open to the public year-round, except during rare maintenance closures.\n",
+  "answer": "The Eiffel Tower is in Berlin, Germany. It was completed in 1889 and is 330 metres tall. It was designed by Thomas Edison. Visitors can take elevators to observation decks."
+}

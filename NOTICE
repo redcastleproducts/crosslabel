@@ -1,0 +1,22 @@
+RedCastle Crosslabel (Python package: crosslabel)
+Copyright 2026 Red Castle
+
+Licensed under the Apache License, Version 2.0.
+See the LICENSE file.
+
+Third-party notices (not a substitute for those projects' licenses):
+
+- Ettin encoder (jhu-clsp/ettin-encoder-400m), Johns Hopkins CLSP, MIT license.
+  https://huggingface.co/jhu-clsp/ettin-encoder-400m
+- The span-detection setup follows the LettuceDetect approach
+  (Kovács and Recski, KR Labs / TU Wien), MIT license.
+  Paper: https://arxiv.org/abs/2502.17125
+  Code: https://github.com/KRLabsOrg/LettuceDetect
+- Official scores are reported on the RAGTruth benchmark
+  (Niu et al. / Particle Media). The RAGTruth repository is MIT-licensed.
+  This project does not redistribute RAGTruth texts. Download the dataset
+  from the authors if you want to reproduce the scores:
+  https://github.com/ParticleMedia/RAGTruth
+  Texts inside RAGTruth come from other sources (including MS MARCO,
+  CNN/DailyMail, the Yelp Open Dataset, and model-generated answers) with
+  their own terms. Review those terms before you use the dataset.

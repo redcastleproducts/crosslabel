@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+.env
+*.env
+.cache/
+hf_cache/
+
+# Checkpoints are part of the staged release for review, but a public GitHub
+# clone should not commit the 3 GB weight files. Host them on Hugging Face
+# (US storage) and point CROSSLABEL_GENERAL / CROSSLABEL_SUMMARY at the download.
+checkpoints/*/model.safetensors
+checkpoints/*/tokenizer.json
