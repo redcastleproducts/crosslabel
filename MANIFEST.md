@@ -9,7 +9,7 @@ Verify each SHA-256 with `sha256sum <path>` (or `shasum -a 256 <path>`).
 | `.gitignore` | 402 | `c1337ceeec1c8ecc7870f2fe5d72441a0a6f8707f28dd7ae7f143dfe0070972c` |
 | `LICENSE` | 11,358 | `cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30` |
 | `NOTICE` | 1,076 | `8b0539795b3efe9e5a73e8ef75d1c7e2628631cd14b68507216329be0043f9c0` |
-| `README.md` | 10,249 | `d9c3f7d923938d0c1bd368460eed56a348ce09f6da440fa22d55038d87b7b931` |
+| `README.md` | 10,679 | `88a5d03b7281488373814f0ed214f596b78d4e55fbdf31e5c2f541f2a9e46325` |
 | `checkpoints/README.md` | 1,371 | `88720205823ca83709eeea8263c9074a2c37985e2abf02ebf580e03e439420cd` |
 | `checkpoints/general/config.json` | 2,107 | `4e6cfc6ae98e0bd3e8a5e24b3b02950223746a270db2d85b48d7ecfa4f3bebda` |
 | `checkpoints/general/tokenizer_config.json` | 379 | `5926e6ec4294f80294bd98d9176defa9fbae7f140525d06a1da987488e74a973` |

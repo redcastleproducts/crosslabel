@@ -147,6 +147,10 @@ hf download redcastleproducts/crosslabel --local-dir checkpoints
 
 Or: `huggingface-cli download redcastleproducts/crosslabel --local-dir checkpoints`. Then point `CROSSLABEL_GENERAL` and `CROSSLABEL_SUMMARY` at `checkpoints/general` and `checkpoints/summary`, or leave those directories at the repo root so they are discovered automatically. File hashes are listed in [MANIFEST.md](MANIFEST.md).
 
+## Companion tool
+
+[crosslabel-graph-check](https://github.com/redcastleproducts/crosslabel-graph-check) is a small Python companion that runs Crosslabel beside a Microsoft Graph read and an LLM summary, and writes a side record a reviewer can open later. It never changes the summary or blocks the workflow. It has a zero-key `--demo`, and was checked live against a real Microsoft 365 tenant with read-only scopes. Apache-2.0.
+
 ## Reproducing the score
 
 We do not ship RAGTruth texts. To verify the official numbers, download the dataset from the [RAGTruth repository](https://github.com/ParticleMedia/RAGTruth), follow that project's terms, and score with:
