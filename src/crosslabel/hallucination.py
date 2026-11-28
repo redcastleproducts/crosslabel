@@ -25,6 +25,10 @@ PRODUCT = "RedCastle Crosslabel"
 THRESHOLD = 0.30
 MAX_LENGTH = 4096
 
+# ``start`` / ``end`` count Unicode code points (Python ``str`` indexes).
+# JavaScript strings count UTF-16 code units; see ``utf16_index``.
+OFFSET_UNIT = "codepoint"
+
 # Canonical task names -> checkpoint key.
 TASK_MODELS = {
     "QA": "general",
@@ -59,6 +63,46 @@ _DEFAULT_GENERAL = _REPO_ROOT / "checkpoints" / "general"
 _DEFAULT_SUMMARY = _REPO_ROOT / "checkpoints" / "summary"
 ENV_GENERAL = "CROSSLABEL_GENERAL"
 ENV_SUMMARY = "CROSSLABEL_SUMMARY"
+
+
+def _prefix_to_codepoint(text: str, codepoint_index: int) -> str:
+    """Return ``text[:index]`` with ``index`` clamped to the string.
+
+    Clamping applies only when converting an index into another unit.
+    Span ``start`` and ``end`` are stored unchanged.
+    """
+    index = int(codepoint_index)
+    if index <= 0 or not text:
+        return ""
+    if index >= len(text):
+        return text
+    return text[:index]
+
+
+def utf16_index(text: str, codepoint_index: int) -> int:
+    """Map a Python code-point index to a UTF-16 code-unit index.
+
+    JavaScript ``String.prototype.slice`` counts UTF-16 code units. A code
+    point above U+FFFF (emoji, some CJK) occupies two units, so passing a
+    Python ``start`` / ``end`` to ``slice`` shifts the highlight. The result
+    is always on a code-point boundary, which keeps surrogate pairs intact.
+    """
+    return len(_prefix_to_codepoint(text, codepoint_index).encode("utf-16-le")) // 2
+
+
+def utf8_index(text: str, codepoint_index: int) -> int:
+    """Map a Python code-point index to a UTF-8 byte index."""
+    return len(_prefix_to_codepoint(text, codepoint_index).encode("utf-8"))
+
+
+def span_offset_fields(text: str, start: int, end: int) -> Dict[str, int]:
+    """UTF-16 and UTF-8 indexes for a half-open code-point span of ``text``."""
+    return {
+        "start_utf16": utf16_index(text, start),
+        "end_utf16": utf16_index(text, end),
+        "start_utf8": utf8_index(text, start),
+        "end_utf8": utf8_index(text, end),
+    }
 
 
 def canonicalize_task(task_type: Optional[str]) -> Optional[str]:
@@ -102,7 +146,12 @@ def default_checkpoint_path(which: str) -> Optional[Path]:
 
 @dataclass(frozen=True)
 class HallucinationSpan:
-    """A character span of the answer predicted as hallucinated (unsupported)."""
+    """A span of the answer predicted as hallucinated (unsupported).
+
+    ``start`` and ``end`` are half-open Unicode code-point indexes into the
+    answer (the same indexes as a Python ``str``). Pass the answer to
+    ``to_dict`` to also emit UTF-16 code-unit and UTF-8 byte indexes.
+    """
 
     start: int
     end: int
@@ -114,13 +163,23 @@ class HallucinationSpan:
         """Alias for probability; matches the trainer field name."""
         return self.probability
 
-    def to_dict(self) -> Dict[str, Any]:
-        return {
+    def to_dict(self, answer: Optional[str] = None) -> Dict[str, Any]:
+        """JSON object for this span.
+
+        ``start`` and ``end`` are code points. When ``answer`` is provided,
+        ``start_utf16`` / ``end_utf16`` and ``start_utf8`` / ``end_utf8`` are
+        included. Those extra indexes are derived from ``answer`` and this
+        span's code-point offsets.
+        """
+        payload: Dict[str, Any] = {
             "start": int(self.start),
             "end": int(self.end),
-            "probability": float(self.probability),
-            "text": self.text,
         }
+        if answer is not None:
+            payload.update(span_offset_fields(answer, self.start, self.end))
+        payload["probability"] = float(self.probability)
+        payload["text"] = self.text
+        return payload
 
 
 @dataclass
@@ -165,7 +224,8 @@ class HallucinationResult:
             "threshold": self.threshold,
             "max_length": self.max_length,
             "truncated_prompt": self.truncated_prompt,
-            "spans": [s.to_dict() for s in self.spans],
+            "offset_unit": OFFSET_UNIT,
+            "spans": [s.to_dict(self.answer) for s in self.spans],
             "highlighted": self.highlight(),
             "answer": self.answer,
         }
@@ -182,9 +242,10 @@ def highlight_answer(
 ) -> str:
     """Wrap predicted spans in ``answer``. Offsets are half-open ``[start, end)``.
 
-    Spans are applied in start order. Overlapping or out-of-range spans are
-    skipped so the output stays a well-formed decoration of the original text.
-    ``answer[start:end]`` is the highlighted substring.
+    ``start`` and ``end`` are Unicode code points, so ``answer[start:end]`` is
+    the highlighted substring in Python. Spans are applied in start order.
+    Overlapping or out-of-range spans are skipped so the output stays a
+    well-formed decoration of the original text.
     """
     ordered: List[Tuple[int, int, float]] = []
     for span in spans:
@@ -495,7 +556,7 @@ def format_text(result: HallucinationResult) -> str:
     """Human-readable highlighted answer plus a span table."""
     lines = [
         f"product={result.product} model={result.model} task={result.task_type or 'default'} "
-        f"threshold={result.threshold:.2f}",
+        f"threshold={result.threshold:.2f} offset_unit={OFFSET_UNIT}",
         result.highlight(),
     ]
     if not result.spans:

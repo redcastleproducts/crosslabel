@@ -31,6 +31,8 @@ result = det.detect(prompt, answer, task_type="QA")
 print(result.highlight())
 ```
 
+`result.to_dict()` sets `"offset_unit"` to `"codepoint"`. `start` and `end` are Unicode code points (`answer[start:end]` in Python). JavaScript highlighters should use `start_utf16` and `end_utf16` with `String.prototype.slice`. See the README section "Span offsets".
+
 Decode threshold: **0.30** (`P(unsupported) >= 0.30`). Maximum length: **4,096** tokens. Input format: `[CLS] prompt [SEP] answer [SEP]`, truncating the prompt first if needed.
 
 ## Training data (attribution, no texts shipped)

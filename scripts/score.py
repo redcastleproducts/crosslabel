@@ -8,6 +8,10 @@ on individual spans.
 
 Input: a JSON list of objects with prompt, answer, task_type, optional labels
 ([{start, end}, ...]), and optional metadata ({id, source_id}).
+
+Span start/end values are Unicode code points. Each predictions row
+includes offset_unit and, when the answer text is available, UTF-16 and
+UTF-8 indexes on the spans. Prompt and answer text are not written.
 """
 from __future__ import annotations
 
@@ -26,18 +30,47 @@ if str(_HERE) not in sys.path:
 
 from metrics import score_predictions  # noqa: E402
 from crosslabel import HallucinationDetector  # noqa: E402
+from crosslabel.hallucination import OFFSET_UNIT, span_offset_fields  # noqa: E402
 
 
-def compact_spans(spans: Sequence[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+def compact_spans(
+    spans: Sequence[Mapping[str, Any]],
+    answer: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    """Copy span offsets for the predictions file.
+
+    ``start`` and ``end`` stay code points. When ``answer`` is provided, each
+    span also gets UTF-16 and UTF-8 indexes into that answer.
+    """
     out: List[Dict[str, Any]] = []
     for span in spans or []:
-        item = {"start": int(span["start"]), "end": int(span["end"])}
+        start, end = int(span["start"]), int(span["end"])
+        item: Dict[str, Any] = {"start": start, "end": end}
+        if isinstance(answer, str):
+            item.update(span_offset_fields(answer, start, end))
         if "probability" in span:
             item["confidence"] = float(span["probability"])
         elif "confidence" in span:
             item["confidence"] = float(span["confidence"])
         out.append(item)
     return out
+
+
+def prediction_row(sample: Mapping[str, Any], result: Any) -> Dict[str, Any]:
+    """One ``pred.jsonl`` object. Does not include prompt or answer text."""
+    meta = sample.get("metadata") or {}
+    sample_answer = sample.get("answer")
+    gold_answer = sample_answer if isinstance(sample_answer, str) else None
+    pred_answer = result.answer if isinstance(getattr(result, "answer", None), str) else None
+    return {
+        "id": meta.get("id"),
+        "source_id": meta.get("source_id"),
+        "task_type": sample.get("task_type"),
+        "model": result.model,
+        "offset_unit": OFFSET_UNIT,
+        "gold_spans": compact_spans(sample.get("labels") or [], answer=gold_answer),
+        "pred_spans": compact_spans([s.to_dict() for s in result.spans], answer=pred_answer),
+    }
 
 
 def load_samples(path: Path) -> List[Dict[str, Any]]:
@@ -73,15 +106,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     results = detector.detect_many(samples, threshold=args.threshold)
     rows: List[Dict[str, Any]] = []
     for sample, result in zip(samples, results):
-        meta = sample.get("metadata") or {}
-        rows.append({
-            "id": meta.get("id"),
-            "source_id": meta.get("source_id"),
-            "task_type": sample.get("task_type"),
-            "model": result.model,
-            "gold_spans": compact_spans(sample.get("labels") or []),
-            "pred_spans": compact_spans([s.to_dict() for s in result.spans]),
-        })
+        rows.append(prediction_row(sample, result))
     metrics = score_predictions(rows)
     ex = metrics["overall"]["example_level"]["hallucinated"]
     ch = metrics["overall"]["char_level"]
@@ -90,6 +115,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "n": len(rows),
         "threshold": args.threshold,
         "max_length": args.max_length,
+        "offset_unit": OFFSET_UNIT,
         "routing": {"QA": "general", "Data2txt": "general", "Summary": "summary", "default": "general"},
         "metrics": metrics,
         "note": "Official published scores were measured on NVIDIA A100 GPU fp16. CPU fp32 can disagree on individual spans.",

@@ -64,6 +64,8 @@ for span in result.spans:
     print(span.start, span.end, span.probability, span.text)
 ```
 
+`span.start` and `span.end` are Unicode code points. `result.to_dict()` also reports UTF-16 indexes for JavaScript. See [Span offsets](#span-offsets).
+
 If `checkpoints/general` and `checkpoints/summary` sit at the repo root, those paths are discovered automatically.
 
 ## How to use with ChatGPT, Claude, or any LLM
@@ -103,9 +105,62 @@ RedCastle Crosslabel highlights:
 [[ It was designed by Thomas Edison.]] Visitors can take elevators to observation decks.
 ```
 
-The invented city and designer are marked. The supported sentence about elevators is left alone. The tool is **not token-perfect**: here the Berlin span also covers a few neighboring supported words, and the supported numbers "1889" and "330" were lightly flagged (probabilities a little above the 0.30 cutoff). Spans are half-open character offsets into the answer: `answer[start:end]` is the marked substring, and each span carries a probability.
+The invented city and designer are marked. The supported sentence about elevators is left alone. The tool is **not token-perfect**: here the Berlin span also covers a few neighboring supported words, and the supported numbers "1889" and "330" were lightly flagged (probabilities a little above the 0.30 cutoff). Spans are half-open code-point offsets into the answer: in Python, `answer[start:end]` is the marked substring, and each span carries a probability. See [Span offsets](#span-offsets).
 
 Try `examples/detect-qa.json`, or `result.highlight(html=True)` for HTML `<mark>` tags.
+
+## Span offsets
+
+`start` and `end` count Unicode code points, the same indexes as a Python `str`. Detect JSON states that with a top-level `"offset_unit": "codepoint"`. Those two fields are unchanged from 0.1.0.
+
+JavaScript strings count UTF-16 code units. A character above U+FFFF, such as an emoji, is one Python index and two JavaScript indexes. Passing `start` / `end` to `String.prototype.slice` then shifts the highlight by one unit for each such character before the span.
+
+For the answer `"😀 Berlim"` and a span on `Berlim`:
+
+```javascript
+const answer = "😀 Berlim";
+answer.slice(2, 8); // " Berli"  — code-point indexes, one unit short
+answer.slice(3, 9); // "Berlim"  — start_utf16 / end_utf16
+```
+
+Python `answer[2:8]` is `"Berlim"`. Each span therefore also includes `start_utf16` / `end_utf16` for `String.prototype.slice`, and `start_utf8` / `end_utf8` for UTF-8 byte offsets. All three pairs are half-open.
+
+Detector spans come back in order and do not overlap, so a single walk highlights the answer:
+
+```javascript
+// `payload` is the JSON object from `crosslabel detect input.json --format json`
+// payload.offset_unit === "codepoint"
+const answer = payload.answer;
+let cursor = 0;
+let highlighted = "";
+for (const span of payload.spans) {
+  highlighted += answer.slice(cursor, span.start_utf16);
+  highlighted += "[[" + answer.slice(span.start_utf16, span.end_utf16) + "]]";
+  cursor = span.end_utf16;
+}
+highlighted += answer.slice(cursor);
+```
+
+Illustrative JSON for that emoji case (the probability is an example, not a model score):
+
+```json
+{
+  "offset_unit": "codepoint",
+  "answer": "😀 Berlim",
+  "spans": [
+    {
+      "start": 2,
+      "end": 8,
+      "start_utf16": 3,
+      "end_utf16": 9,
+      "start_utf8": 5,
+      "end_utf8": 11,
+      "probability": 0.91,
+      "text": "Berlim"
+    }
+  ]
+}
+```
 
 ## How to choose a checkpoint
 
